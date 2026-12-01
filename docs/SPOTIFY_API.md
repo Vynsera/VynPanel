@@ -2,27 +2,37 @@
 
 ## Method A (implemented): Windows GSMTC
 
-The bridge reads `Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager`. It chooses sessions whose source app ID includes `spotify` (case insensitive), reads metadata, timeline, playback state and thumbnail, and issues commands to that session. This is a native Windows API, not Spotify's cloud API. There is no OAuth token, Client ID, secret or developer registration in this implementation.
+**No Spotify Developer account, Client ID, client secret or OAuth token is required for VynPanel v0.1.0.**
 
-Open and play music in the Spotify desktop app on the PC. The media session must be exposed by Spotify and Windows. This design is for controlling playback on your Windows PC; it is not guaranteed to see Spotify playing on a phone, TV, speaker or browser. Album art, duration and timeline depend on what the media session reports.
+The bridge reads `Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager`. It chooses sessions whose source app ID includes `spotify` (case insensitive), reads metadata, timeline, playback state and thumbnail, and issues commands to that session. This is a native Windows API, not Spotify's cloud API.
+
+Open and play music in Spotify Desktop on the Windows PC. The media session must be exposed by Spotify and Windows. This design controls playback on the Windows PC; it is not guaranteed to see Spotify playing on a phone, TV, speaker or browser. Album art, duration and timeline depend on what the media session reports.
+
+To verify the integration, open PowerShell in the Windows bridge package's `scripts` directory:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\start.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\test-bridge.ps1
+```
+
+Play a song first. A successful status response with `media.connected = true` confirms that the bridge found a matching media session. See [INSTALL.md](INSTALL.md) and [TROUBLESHOOTING.md](TROUBLESHOOTING.md) for setup and diagnostics.
 
 See [Microsoft GSMTC documentation](https://learn.microsoft.com/en-us/uwp/api/windows.media.control.globalsystemmediatransportcontrolssession) and [windows-rs](https://github.com/microsoft/windows-rs).
 
 ## Method B (optional future implementation): Spotify Web API
 
-This is **not implemented in v0.1.0**. Creating a Client ID will not switch the current program to the cloud API. The instructions below describe how to prepare a future OAuth integration, if you want playback on Spotify Connect devices or the Windows metadata is insufficient.
+This is **not implemented in v0.1.0**. Creating a Client ID will not switch the current program to the cloud API. A future optional backend could explore Spotify Connect devices and cases where Windows metadata is insufficient.
 
-As documented in Spotify's February 2026 development-mode changes, the developer-mode app owner must maintain an active Spotify Premium subscription; new development apps are subject to limits (one Client ID per developer and up to five authorized users), and API availability is restricted. Playback control endpoints require Premium. Read the current official docs before relying on these conditions.
+The Spotify Web API has account, development-mode, authorization and endpoint restrictions that can change. Review current official requirements before implementing a new backend. Do not bypass restrictions or scrape private APIs.
 
-1. Open [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) and log in. Create an app if your account is eligible.
-2. Enter app name (e.g. VynPanel), description and a loopback redirect URI such as `http://127.0.0.1:8888/callback`. Use the exact same URI in the OAuth flow. Spotify does not allow `localhost` as the redirect host. Choose Web API if the dashboard requests it.
-3. Save the Client ID. A future native desktop implementation should use Authorization Code with PKCE, not embed a client secret in a public app or firmware. No access token or refresh token should ever be committed to GitHub.
-4. Add the authorized accounts in the dashboard if required. Implement browser consent with the scopes `user-read-currently-playing`, `user-read-playback-state`, `user-modify-playback-state`. Follow Spotify's PKCE guide for a random verifier/challenge, state validation, callback handling and secure token storage on Windows.
-5. Implement refresh-token rotation, HTTP 401 handling, 429 Retry-After, no-content responses, unavailable devices and Spotify Connect transfer behavior. Keep tokens on the PC, not ESP32. The bridge's WebSocket protocol can remain unchanged.
-6. Use permitted endpoints from the current Web API documentation, e.g. `GET /v1/me/player`, `GET /v1/me/player/currently-playing`, `PUT /v1/me/player/play`, `PUT /v1/me/player/pause`, `POST /v1/me/player/next`, `POST /v1/me/player/previous`. Check endpoint availability and account/device restrictions for your app mode. Do not bypass limits or scrape private Spotify APIs.
+A future native desktop integration should use Authorization Code with PKCE, not embed a client secret in the firmware. Register an eligible app and a compliant loopback redirect URI (for example `http://127.0.0.1:8888/callback`), use the exact registered URI in the OAuth flow, and request only required scopes. Potential scopes include `user-read-currently-playing`, `user-read-playback-state` and `user-modify-playback-state`, subject to current API availability.
+
+Implement state validation, secure local token storage, token refresh, HTTP 401 and 429 handling (including Retry-After), no-content responses and unavailable-device handling. Keep credentials on the PC, not on the ESP32 or in GitHub. The bridge's WebSocket protocol could remain unchanged.
 
 Official references:
-- [February 2026 Dev Mode migration](https://developer.spotify.com/documentation/web-api/tutorials/february-2026-migration-guide)
+
+- [Spotify Developer Dashboard](https://developer.spotify.com/dashboard)
+- [Development mode migration guide](https://developer.spotify.com/documentation/web-api/tutorials/february-2026-migration-guide)
 - [Authorization Code with PKCE](https://developer.spotify.com/documentation/web-api/tutorials/code-pkce-flow)
 - [Redirect URI requirements](https://developer.spotify.com/documentation/web-api/concepts/redirect_uri)
 - [Web API reference](https://developer.spotify.com/documentation/web-api/reference)
@@ -30,4 +40,4 @@ Official references:
 
 ## Local API used by this project
 
-See [PROTOCOL.md](PROTOCOL.md). The pairing token generated by the installation script belongs to Vynsera, not Spotify. It is sufficient for the current firmware and does not grant access to a Spotify account.
+See [PROTOCOL.md](PROTOCOL.md). The VynPanel pairing token is generated locally by the installer and authenticates connections to your own Bridge. It is not a Spotify access token and does not grant access to a Spotify account. Keep it private.
