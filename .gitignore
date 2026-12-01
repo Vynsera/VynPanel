@@ -1,0 +1,12 @@
+/bridge/target/
+/bridge/bridge.json
+/bridge/bridge.log
+/firmware/VynPanel/Config.h
+/.vscode/
+*.exe
+*.bin
+*.elf
+*.map
+*.log
+.DS_Store
+/firmware/build/
