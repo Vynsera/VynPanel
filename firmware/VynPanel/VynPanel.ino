@@ -10,6 +10,10 @@
 #include <ctype.h>
 #include "Config.h"
 
+// Explicit Arduino entry points prevent incorrect auto-generated prototypes.
+void setup();
+void loop();
+
 TFT_eSPI tft;
 TFT_eSprite clockSprite(&tft);
 WebSocketsClient ws;
