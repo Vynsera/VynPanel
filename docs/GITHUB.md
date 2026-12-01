@@ -1,38 +1,70 @@
-# Publish on GitHub
+# Publishing VynPanel on GitHub
 
-The archive is a source repository, not a compiled release. No repository has been created or uploaded for you.
+VynPanel v0.1.0 is the first working version. This guide covers maintaining the existing repository, checking builds and publishing releases. Keep the repository private until the release checklist is complete.
 
-## Method 1: GitHub website
+## Update the existing repository using GitHub
 
-1. Extract the ZIP. Visit https://github.com/new and name your repository `VynPanel`.
-2. Set visibility (Private while testing or Public if you want to share it). Do not initialize with a README if you will push from Git.
-3. Upload the **contents** of the extracted project folder. Ensure the hidden `.github` and `.gitignore` files are included. Never upload `Config.h`, bridge.json, tokens, logs or build output. Git command line below is more reliable for hidden files.
-4. Commit, then open Actions → Build checks. Run workflow if it hasn't run. Download the Windows artifact after a successful build. The ESP32 workflow checks compilation with placeholders, not your actual Wi-Fi credentials.
+1. Open the repository and select the `main` branch.
+2. Open `firmware/VynPanel/VynPanel.ino` and use the edit button to replace it with the tested firmware, or upload that single file to the same directory.
+3. Review the diff and commit the change with a descriptive message, such as `Implement swipe gestures for touch navigation`.
+4. Update `README.md` and the relevant files in `docs/` when behavior or installation changes.
+5. Open Actions → Build checks and verify that the workflow for the latest commit succeeds.
 
-## Method 2: Git command line (recommended)
+Never upload `Config.h`, `bridge.json`, tokens, logs, or binaries containing credentials. The `.gitignore` rules exclude local configuration files from normal Git staging, but do not prevent manual uploads or remove secrets already committed.
 
-Install [Git for Windows](https://git-scm.com/download/win), then open PowerShell in project root. Create an empty GitHub repo first. The remote below is for the Vynsera account; change it if using a different account:
+## Git command line (existing repository)
+
+Install [Git for Windows](https://git-scm.com/download/win). Clone into a new directory if you currently have only a downloaded ZIP:
 
 ```powershell
-git init
-git add .
-git status
-git commit -m "Initial VynPanel development preview"
-git branch -M main
-git remote add origin https://github.com/Vynsera/VynPanel.git
-git push -u origin main
+git clone https://github.com/Vynsera/VynPanel.git
+cd VynPanel
 ```
 
-If Git asks for identity, set `git config user.name "Your Name"` and `git config user.email "Your GitHub email"` in this repo. Use Git Credential Manager sign-in if prompted. Check `git status` before committing; `.gitignore` excludes private configs but does not protect secrets already committed. Do not force-push an existing repo without reviewing it.
+Copy the tested firmware and updated documentation into the clone, without copying local credentials. In an existing clean clone, pull the latest changes before editing.
 
-After your first successful `cargo build`, commit `bridge/Cargo.lock` for reproducible builds. The archive does not contain a generated lockfile because Cargo was unavailable where this project was prepared. Consider pinning toolchain and libraries once CI and hardware pass.
+```powershell
+git status
+git diff
+git add firmware/VynPanel/VynPanel.ino README.md docs/
+git diff --cached
+git commit -m "Update firmware and documentation for v0.1.0"
+git push origin main
+```
 
-## Suggested repository description
+If Git requests identity, set `git config user.name "Your Name"` and `git config user.email "Your GitHub email"` in the clone. Sign in via Git Credential Manager if prompted. Do not force-push over existing work.
+
+## Build checks and artifacts
+
+Open Actions → Build checks and select the run corresponding to the release commit. A successful Windows build can provide the `VynPanelBridge-Windows-x64` artifact. Download it and verify that its `bridge` and `scripts` directories are present. See [INSTALL.md](INSTALL.md) for the tested installation procedure.
+
+The ESP32 compilation check uses placeholder configuration rather than your real credentials. A successful CI run does not replace hardware testing.
+
+For reproducible builds, commit `bridge/Cargo.lock` if generated and not already tracked. Consider pinning the toolchain and library versions after verifying CI and hardware compatibility.
+
+## First release: v0.1.0
+
+Before publishing:
+
+- [ ] Confirm the latest build checks are successful.
+- [ ] Confirm that Bridge installation, firewall setup and the WebSocket test work.
+- [ ] Test firmware on the ESP32-3248S035R, including swipe up/down, tapping, media controls and calibration.
+- [ ] Test Windows autostart after logging in.
+- [ ] Review the documentation and known limitations.
+- [ ] Review tracked files and commit history for private credentials. Rotate any exposed secrets before publishing.
+
+On GitHub, open **Releases → Draft a new release** (or **Create a new release**). Create the tag `v0.1.0` from the tested commit on `main`, use the title `VynPanel v0.1.0 – Initial working version`, and write release notes describing the features, tested hardware and limitations. Attach the downloaded Windows artifact ZIP, including its scripts. GitHub automatically provides source-code archives for the tag.
+
+Never attach an ESP32 binary compiled with real Wi-Fi credentials or a real pairing token. Users must build firmware with their own `Config.h`.
+
+Publish the release when the checklist is complete. If you want the project to be public, review repository contents and history before changing visibility under **Settings → General → Danger Zone → Change repository visibility**. GitHub Actions artifacts may expire; release assets provide a persistent download while the release exists.
+
+## Future releases
+
+Use a new version tag for subsequent changes. Keep the first working release intact. Examples: v0.1.1 for fixes, v0.2.0 for new functionality, and v1.0.0 for a stable milestone.
+
+## Repository description and topics
 
 A minimalist ESP32-powered desktop companion featuring media controls, built-in utilities and a lightweight Rust backend.
 
 Suggested topics: `esp32`, `rust`, `spotify`, `arduino`, `tft-espi`, `windows`, `websocket`.
-
-## First release
-
-Only after successful build and physical testing, create a GitHub release tagged `v0.1.0`. Attach the Windows executable, install scripts and source archive if desired. Do not upload a firmware binary containing real Wi-Fi credentials or token. Include known hardware compatibility and measured performance in release notes.
