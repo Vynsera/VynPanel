@@ -38,7 +38,7 @@ String calcText="0"; double operand=0; char calcOp=0; bool fresh=true;
 uint32_t timerSeconds=300,timerAnchor=0;bool timerRunning=false;
 uint32_t watchAnchor=0,watchAccum=0;bool watchRunning=false;
 int brightness=100;
-uint32_t downAt=0;uint16_t downX=0,downY=0;bool finger=false,longFired=false;uint8_t misses=0;
+
 
 void drawPage(Page p); void drawMusicInfo();void drawArt();void drawControls();void drawProgress(bool force=false);
 String timeText(uint32_t ms){char b[16];snprintf(b,sizeof(b),"%02lu:%02lu",(unsigned long)(ms/60000),(unsigned long)((ms/1000)%60));return String(b);}
@@ -93,11 +93,63 @@ void drawStopwatch(){tft.fillRect(60,65,360,100,TFT_BLACK);centered(timeText(wat
 void drawPage(Page p){page=p;tft.fillScreen(TFT_BLACK);if(p==MUSIC){renderClock();drawDate();drawMusicInfo();drawArt();drawProgress(true);drawControls();return;}if(p==CLOCK){renderClock();return;}header(p==MENU?"Applications":p==CALC?"Calculator":p==TIMER?"Timer":p==STOPWATCH?"Stopwatch":"Settings");if(p==MENU){for(int i=0;i<6;i++){int x=20+(i%3)*150,y=65+(i/3)*120;tft.drawRoundRect(x,y,140,105,5,DARK);centered(appNames[i],x+70,y+52,4);}}else if(p==CALC)drawCalc();else if(p==TIMER)drawTimer();else if(p==STOPWATCH)drawStopwatch();else{centered("Brightness",240,95,4);centered(String(brightness)+"%",240,153,4);centered("-",100,153,4);centered("+",380,153,4);centered("Recalibrate touch",240,245,4);}}
 void calcKey(int i){if(i<0||i>=18)return;const char keys[]="789/456*123-C0.+=D";char k=keys[i];if(k=='C'){calcText="0";operand=0;calcOp=0;fresh=true;}else if(k=='D'){if(!fresh&&calcText.length()>1)calcText.remove(calcText.length()-1);else calcText="0";}else if(isdigit(k)||k=='.'){if(fresh||calcText=="Error"){calcText="0";fresh=false;}if(k=='.'){if(calcText.indexOf('.')<0)calcText+='.';}else if(calcText.length()<14){if(calcText=="0")calcText=String(k);else calcText+=k;}}else{double val=calcText.toDouble();if(calcOp&&!fresh){if(calcOp=='+')operand+=val;else if(calcOp=='-')operand-=val;else if(calcOp=='*')operand*=val;else if(calcOp=='/')operand=val==0?NAN:operand/val;}else if(!calcOp)operand=val;calcText=isfinite(operand)?String(operand,5):"Error";if(isfinite(operand)){while(calcText.endsWith("0"))calcText.remove(calcText.length()-1);if(calcText.endsWith("."))calcText.remove(calcText.length()-1);}else operand=0;calcOp=k=='='?0:k;fresh=true;}drawCalc();}
 void applyBrightness(){analogWrite(27,(brightness*255)/100);}
-void tap(uint16_t x,uint16_t y){if(page==MUSIC){if(!linkUp||!hasMedia||y<259)return;if(x>=110&&x<200)ws.sendTXT("previous");else if(x>=200&&x<280)ws.sendTXT("toggle");else if(x>=280&&x<370)ws.sendTXT("next");return;}if(page==CLOCK){return;}if(y<48&&x<55){drawPage(page==MENU?MUSIC:MENU);return;}if(page==MENU&&x>=20&&x<470&&y>=65&&y<295){int col=(x-20)/150,row=(y-65)/120;if(row<2&&col<3)drawPage(appPages[row*3+col]);}else if(page==CALC&&x>=20&&x<460&&y>=108&&y<313){calcKey(((y-108)/41)*4+(x-20)/110);}else if(page==TIMER){if(y>=190&&y<240){if(timerRunning){uint32_t d=(millis()-timerAnchor)/1000;timerSeconds=d>=timerSeconds?0:timerSeconds-d;timerRunning=false;if(x>=180&&x<300){drawTimer();return;}}if(x<150)timerSeconds=timerSeconds>=60?timerSeconds-60:0;else if(x>=330)timerSeconds=min(3599UL,(unsigned long)timerSeconds+60);else if(x>=180&&x<300&&timerSeconds){timerAnchor=millis();timerRunning=true;}drawTimer();}else if(y>=260){timerSeconds=300;timerRunning=false;drawTimer();}}else if(page==STOPWATCH){if(y>=190&&y<240){if(x>=30&&x<230){if(watchRunning){watchAccum=watchElapsed();watchRunning=false;}else{watchAnchor=millis();watchRunning=true;}}else if(x>=250&&x<450){watchAccum=0;watchAnchor=millis();}drawStopwatch();}}else if(page==SETTINGS){if(y>=110&&y<190){brightness=constrain(brightness+(x<200?-10:x>280?10:0),10,100);applyBrightness();prefs.putInt("brightness",brightness);drawPage(SETTINGS);}else if(y>210&&y<280){prefs.remove("touch");ESP.restart();}}}
-void touchLoop(){uint16_t x,y;bool pressed=tft.getTouch(&x,&y,300);if(pressed){misses=0;if(!finger){finger=true;longFired=false;downAt=millis();downX=x;downY=y;}if(abs((int)x-downX)>35||abs((int)y-downY)>35){longFired=true;}if(!longFired&&millis()-downAt>=3000){longFired=true;drawPage(page==MUSIC?MENU:MUSIC);}}else if(finger&&++misses>=3){finger=false;misses=0;if(!longFired)tap(downX,downY);}}
-void setup(){Serial.begin(115200);pinMode(27,OUTPUT);digitalWrite(27,HIGH);tft.init();tft.setRotation(1);tft.fillScreen(TFT_BLACK);prefs.begin("vynpanel",false);brightness=prefs.getInt("brightness",100);applyBrightness();if(FORCE_TOUCH_CALIBRATION||prefs.getBytesLength("touch")!=sizeof(cal)){textAt("Touch the calibration points",20,140,2);tft.calibrateTouch(cal,TFT_WHITE,TFT_BLACK,15);prefs.putBytes("touch",cal,sizeof(cal));}tft.setTouch(cal);
+void tap(uint16_t x,uint16_t y){if(page==MUSIC){if(!linkUp||!hasMedia||y<259)return;if(x>=110&&x<200)ws.sendTXT("previous");else if(x>=200&&x<280)ws.sendTXT("toggle");else if(x>=280&&x<370)ws.sendTXT("next");return;}if(page==CLOCK){return;}if(y<48&&x<55){drawPage(page==MENU?MUSIC:MENU);return;}if(page==MENU&&x>=20&&x<470&&y>=65&&y<295){int col=(x-20)/150,row=(y-65)/120;if(row<2&&col<3)drawPage(appPages[row*3+col]);}else if(page==CALC&&x>=20&&x<460&&y>=108&&y<313){calcKey(((y-108)/41)*4+(x-20)/110);}else if(page==TIMER){if(y>=190&&y<240){if(timerRunning){uint32_t d=(millis()-timerAnchor)/1000;timerSeconds=d>=timerSeconds?0:timerSeconds-d;timerRunning=false;if(x>=180&&x<300){drawTimer();return;}}if(x<150)timerSeconds=timerSeconds>=60?timerSeconds-60:0;else if(x>=330)timerSeconds=min(3599UL,(unsigned long)timerSeconds+60);else if(x>=180&&x<300&&timerSeconds){timerAnchor=millis();timerRunning=true;}drawTimer();}else if(y>=260){timerSeconds=300;timerRunning=false;drawTimer();}}else if(page==STOPWATCH){if(y>=190&&y<240){if(x>=30&&x<230){if(watchRunning){watchAccum=watchElapsed();watchRunning=false;}else{watchAnchor=millis();watchRunning=true;}}else if(x>=250&&x<450){watchAccum=0;watchAnchor=millis();}drawStopwatch();}}else if(page==SETTINGS){if(y>=110&&y<190){brightness=constrain(brightness+(x<200?-10:x>280?10:0),10,100);applyBrightness();prefs.putInt("brightness",brightness);drawPage(SETTINGS);}else if(y>210&&y<280){prefs.remove("touch_v2");ESP.restart();}}}
+// Swipe up to open Applications, swipe down to return to Music.
+void touchLoop() {
+  constexpr uint16_t TOUCH_THRESHOLD = 200;
+  constexpr int SWIPE_DISTANCE = 60;
+  constexpr int TAP_TOLERANCE = 30;
+  constexpr uint32_t RELEASE_MS = 100;
+  static bool touching = false, releasing = false, moved = false;
+  static int startX = 0, startY = 0;
+  static uint32_t releaseAt = 0;
+  static int gesture = 0;
+  uint16_t x, y;
+
+  if (tft.getTouch(&x, &y, TOUCH_THRESHOLD)) {
+    releasing = false;
+    if (!touching) {
+      touching = true;
+      moved = false;
+      gesture = 0;
+      startX = x;
+      startY = y;
+    }
+    const int dx = (int)x - startX;
+    const int dy = (int)y - startY;
+    if (abs(dx) >= TAP_TOLERANCE || abs(dy) >= TAP_TOLERANCE) moved = true;
+    if (gesture == 0 && abs(dy) >= SWIPE_DISTANCE && abs(dy) > abs(dx)) {
+      gesture = dy < 0 ? -1 : 1;
+    }
+    return;
+  }
+
+  if (!touching) return;
+  // Allow brief interruptions in resistive touch contact.
+  if (!releasing) {
+    releasing = true;
+    releaseAt = millis();
+    return;
+  }
+  if (millis() - releaseAt < RELEASE_MS) return;
+
+  touching = false;
+  releasing = false;
+  if (gesture == -1) {
+    Serial.println("Touch: swipe up");
+    if (page != MENU) drawPage(MENU);
+  } else if (gesture == 1) {
+    Serial.println("Touch: swipe down");
+    if (page != MUSIC) drawPage(MUSIC);
+  } else if (!moved) {
+    Serial.printf("Touch: tap %d, %d\n", startX, startY);
+    tap((uint16_t)startX, (uint16_t)startY);
+  }
+}
+
+void setup(){Serial.begin(115200);pinMode(27,OUTPUT);digitalWrite(27,HIGH);tft.init();tft.setRotation(1);tft.fillScreen(TFT_BLACK);prefs.begin("vynpanel",false);brightness=prefs.getInt("brightness",100);applyBrightness();if(FORCE_TOUCH_CALIBRATION||prefs.getBytesLength("touch_v2")!=sizeof(cal)){textAt("Touch the calibration points",20,140,2);tft.calibrateTouch(cal,TFT_WHITE,TFT_BLACK,15);prefs.putBytes("touch_v2",cal,sizeof(cal));}tft.setTouch(cal);
   clockSprite.setColorDepth(16);spriteOK=clockSprite.createSprite(CW,CH)!=nullptr;art=(uint16_t*)malloc(ART_BYTES);Serial.printf("Clock sprite: %d, cover: %d, heap: %u\n",spriteOK,art!=nullptr,ESP.getFreeHeap());
   setenv("TZ",TIME_ZONE,1);tzset();configTzTime(TIME_ZONE,"pool.ntp.org","time.cloudflare.com");WiFi.mode(WIFI_STA);WiFi.setAutoReconnect(true);WiFi.begin(WIFI_SSID,WIFI_PASSWORD);String path=String("/deck/")+BRIDGE_TOKEN;ws.begin(BRIDGE_HOST,BRIDGE_PORT,path.c_str(),"");ws.setExtraHeaders("");ws.onEvent(socketEvent);ws.setReconnectInterval(3000);ws.enableHeartbeat(15000,3000,2);
   newClock=oldClock=currentClock();drawPage(MUSIC);
 }
-void loop(){if(WiFi.status()==WL_CONNECTED)ws.loop();else if(linkUp){ws.disconnect();linkUp=false;clearMedia();}if(linkUp&&millis()-lastPacket>45000){ws.disconnect();linkUp=false;clearMedia();}touchLoop();updateClock();if(millis()-lastProgress>=200){lastProgress=millis();drawProgress();}static uint32_t timerPaint=0;if(page==TIMER&&timerRunning&&millis()-timerPaint>=1000){timerPaint=millis();if((millis()-timerAnchor)/1000>=timerSeconds){timerRunning=false;timerSeconds=0;}drawTimer();}static uint32_t watchShown=0;uint32_t watchNow=watchElapsed()/1000;if(page==STOPWATCH&&watchRunning&&watchNow!=watchShown){watchShown=watchNow;tft.fillRect(60,65,360,100,TFT_BLACK);centered(timeText(watchElapsed()),240,115,8);}delay(8);}
+void loop(){touchLoop();if(WiFi.status()==WL_CONNECTED)ws.loop();else if(linkUp){ws.disconnect();linkUp=false;clearMedia();}if(linkUp&&millis()-lastPacket>45000){ws.disconnect();linkUp=false;clearMedia();}touchLoop();updateClock();if(millis()-lastProgress>=200){lastProgress=millis();drawProgress();}static uint32_t timerPaint=0;if(page==TIMER&&timerRunning&&millis()-timerPaint>=1000){timerPaint=millis();if((millis()-timerAnchor)/1000>=timerSeconds){timerRunning=false;timerSeconds=0;}drawTimer();}static uint32_t watchShown=0;uint32_t watchNow=watchElapsed()/1000;if(page==STOPWATCH&&watchRunning&&watchNow!=watchShown){watchShown=watchNow;tft.fillRect(60,65,360,100,TFT_BLACK);centered(timeText(watchElapsed()),240,115,8);}delay(8);}
